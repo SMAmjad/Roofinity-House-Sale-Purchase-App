@@ -13,9 +13,13 @@ A Flutter + Firebase app for buyers, agents and admins, with a custom-trained Ef
 ![TensorFlow Lite](https://img.shields.io/badge/TensorFlow%20Lite-on--device-FF6F00?logo=tensorflow&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?logo=firebase&logoColor=black)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
+[![CI](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/actions/workflows/ci.yml/badge.svg)](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/actions/workflows/ci.yml)
+[![End-to-end test](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/actions/workflows/e2e.yml/badge.svg)](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/actions/workflows/e2e.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[Download the APK](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/releases/latest) · [How the AI works](#how-the-ai-check-works) · [Run it locally](#getting-started) · [Train the model](ml/README.md)
+[Download the APK](https://github.com/SMAmjad/Roofinity-House-Sale-Purchase-App/releases/latest) · [Screenshots](#screenshots) · [How the AI works](#how-the-ai-check-works) · [Results](#model-results) · [Run it locally](#getting-started) · [Train the model](ml/README.md)
+
+<img src="docs/banner.png" alt="Roofinity: listings, property details, a blocked AI-generated photo and the admin review" width="900">
 
 </div>
 
@@ -34,7 +38,62 @@ Image generators now make it trivial to create a photorealistic "dream home" tha
 - **Fail-closed safety.** If the model cannot run, the ad is not posted. A broken check can never silently approve an image.
 - **Three complete user roles.** Buyer, Agent and Admin, each with its own dashboard, backed by Firebase Auth and Cloud Firestore in real time.
 - **End-to-end marketplace.** Listings, search and price filters, favourites, buyer-agent chat, payment-slip verification, a "Trusted Agent" badge and an FAQ assistant.
-- **Engineered for reproducibility.** Pinned ML dependencies, a committed model checkpoint, and tests that keep the Dart and Python preprocessing in sync.
+- **Engineered for reproducibility.** Pinned ML dependencies, a committed model checkpoint, tests that keep the Dart and Python preprocessing in sync, and CI on every push.
+- **Tested end to end.** Every app change is run on an Android emulator: sign-up, all three dashboards, the real model blocking a fake photo, and 21 security-rule checks.
+
+## Screenshots
+
+### Catching a fake photo
+
+Photos 1 and 2 are real. Photo 3 is AI-generated. The model runs on the phone, names the photo, and nothing is uploaded.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/agent_upload.png" alt="Agent fills in a new ad with three photos"></td>
+<td width="25%"><img src="docs/screenshots/ai_block.png" alt="The app blocks the ad because image 3 is AI-generated"></td>
+<td width="25%"><img src="docs/screenshots/agent_ads.png" alt="Agent sees the status of each ad"></td>
+<td width="25%"><img src="docs/screenshots/admin_review.png" alt="Admin reviews photos, AI score and payment slip"></td>
+</tr>
+<tr>
+<td align="center"><sub>Agent adds photos</sub></td>
+<td align="center"><sub><b>Blocked: image #3, 99.9% fake</b></sub></td>
+<td align="center"><sub>Agent: status of every ad</sub></td>
+<td align="center"><sub>Admin: photos, AI score and slip</sub></td>
+</tr>
+</table>
+
+### Buying a home
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/buyer_home.png" alt="Buyer home with verified listings"></td>
+<td width="25%"><img src="docs/screenshots/property_details.png" alt="Property details"></td>
+<td width="25%"><img src="docs/screenshots/buyer_favorites.png" alt="Saved favourites"></td>
+<td width="25%"><img src="docs/screenshots/chat.png" alt="Chat between buyer and agent"></td>
+</tr>
+<tr>
+<td align="center"><sub>Verified listings, search, filters</sub></td>
+<td align="center"><sub>Details and Trusted Agent badge</sub></td>
+<td align="center"><sub>Favourites</sub></td>
+<td align="center"><sub>Chat with the agent</sub></td>
+</tr>
+</table>
+
+<details>
+<summary>More screens</summary>
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/login.png" alt="Login"></td>
+<td width="25%"><img src="docs/screenshots/signup.png" alt="Sign up"></td>
+<td width="25%"><img src="docs/screenshots/faq_assistant.png" alt="FAQ assistant"></td>
+<td width="25%"><img src="docs/screenshots/admin_live_ads.png" alt="Admin manages live ads"></td>
+</tr>
+</table>
+
+</details>
+
+<sub>Taken automatically by the <a href="integration_test/app_test.dart">end-to-end test</a> on an Android emulator, with demo data in local Firebase emulators. Real property photos: <a href="https://unsplash.com/license">Unsplash</a>.</sub>
 
 ## Features by role
 
@@ -165,6 +224,8 @@ stateDiagram-v2
 | `chats/{buyerId_agentId}` | `participants[]`, `buyerName`, `sellerName`, `lastMessage`, `lastMessageTime` |
 | `chats/{id}/messages/{msgId}` | `senderId`, `text`, `timestamp` |
 
+More detail: [Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
 ## Tech stack
 
 | Layer | Technology |
@@ -174,7 +235,7 @@ stateDiagram-v2
 | Backend | Firebase Authentication, Cloud Firestore |
 | Media | Cloudinary (unsigned uploads), `flutter_image_compress` |
 | ML training | Python, TensorFlow/Keras 2.10, EfficientNetB0, scikit-learn, Matplotlib |
-| Quality | `flutter_test`, `pytest`, Firestore Security Rules |
+| Quality | `flutter_test`, `integration_test`, `pytest`, Firestore Security Rules, GitHub Actions |
 
 ## Project structure
 
@@ -195,6 +256,8 @@ stateDiagram-v2
 │   └── data/chatbot_data.json           # FAQ assistant knowledge base
 ├── ml/               # dataset prep, training, evaluation, CLI + desktop tester
 ├── test/             # Flutter unit tests
+├── integration_test/ # end-to-end test, demo data, security-rule checks
+├── docs/             # architecture, design decisions, screenshots
 └── firestore.rules   # role-based access rules
 ```
 
@@ -256,7 +319,6 @@ cd ml && pytest -q                # preprocessing contract + model/threshold syn
 ## Roadmap
 
 - [ ] Server-side re-check of images (Cloud Function) so the AI verdict cannot be bypassed by a modified client
-- [ ] Automated tests for the Firestore rules
 - [ ] Remove duplicates before splitting the dataset, and pick the threshold on the validation split
 - [ ] Grad-CAM heat-maps showing *why* a photo was flagged
 - [ ] More diverse fake images (other generators) to improve generalisation
