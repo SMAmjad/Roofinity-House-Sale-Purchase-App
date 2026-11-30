@@ -1,6 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+/// Thrown by [AuthService.signUp] when another agent already uses the AKRA ID.
+class AkraIdInUseException implements Exception {
+  const AkraIdInUseException();
+}
+
 class AuthService {
   /// The single admin account. It signs in through Firebase like every other
   /// user; its Firestore profile has role 'Admin'.
@@ -25,6 +30,21 @@ class AuthService {
 
     final user = credential.user;
     if (user != null) {
+      // Checked after sign-up because security rules only let signed-in
+      // users read profiles. A duplicate rolls the new account back.
+      if (akraId != null) {
+        try {
+          final existing = await _firestore
+              .collection('users')
+              .where('akraId', isEqualTo: akraId)
+              .limit(1)
+              .get();
+          if (existing.docs.isNotEmpty) throw const AkraIdInUseException();
+        } catch (_) {
+          await user.delete();
+          rethrow;
+        }
+      }
       await _firestore.collection('users').doc(user.uid).set({
         'uid': user.uid,
         'name': name,
@@ -88,6 +108,9 @@ class AuthService {
 
   /// A message that can be shown to the user for an auth/network error.
   static String messageFor(Object error) {
+    if (error is AkraIdInUseException) {
+      return 'This AKRA ID is already in use. Please try another.';
+    }
     if (error is FirebaseAuthException) {
       switch (error.code) {
         case 'invalid-credential':

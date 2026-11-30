@@ -9,7 +9,7 @@ This folder holds the computer-vision part of Roofinity: a binary classifier tha
 | Augmentation | random horizontal flip, rotation (±5%), zoom (±10%) |
 | Input | `float32 [1, 224, 224, 3]`, RGB, **values 0-255** (EfficientNet rescales internally) |
 | Output | `[p_real, p_fake]` |
-| Decision rule | `fake` if `p_fake > 0.598`. The threshold is chosen for the best precision while catching at least 90% of fake images |
+| Decision rule | `fake` if `p_fake > 0.598`. The threshold targets the best precision at 90% fake recall (see [Results](#results) for what it achieves) |
 | Export | TensorFlow Lite with dynamic-range quantisation, 4.4 MB |
 | Framework | TensorFlow 2.10.1 / Keras 2.10, Python 3.9 |
 
@@ -31,6 +31,21 @@ The classes are imbalanced (about 6.7 real images per fake one). This is why the
 
 > The images are third-party content and are **not** included in this repository. To retrain, place the dataset at `ml/data/raw/dataset_zip/Real Estate Property Dataset/` (with its `Images/` folder) and run the steps below.
 
+## Results
+
+Shipped TFLite model on the 1,071 test images that do not duplicate a training or validation image (reports in [`reports/`](reports/)):
+
+| Metric | Value |
+|---|---:|
+| ROC-AUC | 0.9920 |
+| Accuracy | 97.20% |
+| Fake precision | 95.11% |
+| Fake recall | 89.29% |
+| Fake F1 | 92.11% |
+| Real recall (specificity) | 98.97% |
+
+Limits: 434 of the 1,309 real test images duplicated training or validation images and were excluded with `--exclude-seen-in`. `train.py` picks the threshold on the test split, so threshold-based metrics are slightly optimistic; on the validation split fake recall is 84.7%.
+
 ## Folder layout
 
 ```
@@ -44,7 +59,7 @@ ml/
 │   ├── tflite_model.py         # small TFLite wrapper used by the tools
 │   └── preprocess.py           # preprocessing identical to the app
 ├── tools/desktop_tester.py     # Tkinter GUI to try the model on your own photos
-├── tests/                      # pytest (runs in GitHub Actions)
+├── tests/                      # pytest
 ├── exports/                    # labels.txt, threshold.json
 └── models/checkpoints/efficientnet_b0/best.keras   # best checkpoint (16 MB)
 ```
@@ -71,7 +86,7 @@ python tools/desktop_tester.py
 # Full pipeline (needs the dataset)
 python scripts/prep_dataset.py        # build data/splits/{train,val,test}
 python src/train.py                   # train (or reuse best.keras) → export ../assets/*.tflite
-python src/evaluate.py                 # metrics + charts → reports/
+python src/evaluate.py --exclude-seen-in data/splits/train data/splits/val   # metrics + charts → reports/
 
 # Tests
 pytest -q

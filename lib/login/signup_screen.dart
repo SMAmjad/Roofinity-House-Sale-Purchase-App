@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_textfield.dart';
@@ -22,15 +21,6 @@ class _SignupScreenState extends State<SignupScreen> {
   String _role = "Buyer";
   bool loading = false;
   final _auth = AuthService();
-
-  Future<bool> _isAkraIdUnique(String akraId) async {
-    final query = await FirebaseFirestore.instance
-        .collection('users')
-        .where('akraId', isEqualTo: akraId)
-        .limit(1)
-        .get();
-    return query.docs.isEmpty;
-  }
 
   void _showError(String message) {
     if (!mounted) return;
@@ -65,11 +55,6 @@ class _SignupScreenState extends State<SignupScreen> {
     setState(() => loading = true);
 
     try {
-      if (_role == "Seller" && !await _isAkraIdUnique(akraId)) {
-        _showError("This AKRA ID is already in use. Please try another.");
-        return;
-      }
-
       final user = await _auth.signUp(
         name: name,
         email: email,

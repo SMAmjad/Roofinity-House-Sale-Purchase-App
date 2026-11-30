@@ -1,0 +1,87 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // The single admin account (AuthService.adminEmail).
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'admin@roofinity.com';
+    }
+
+    match /users/{uid} {
+      // Any signed-in user may read: signup checks that an AKRA ID is unique.
+      allow read: if signedIn();
+
+      // Nobody can give themselves the Admin role.
+      allow create: if isOwner(uid)
+        && (request.resource.data.role in ['Buyer', 'Seller']
+            || (isAdmin() && request.resource.data.role == 'Admin'));
+
+      // Owners can edit their profile, but not their role, email or AKRA ID.
+      allow update: if isOwner(uid)
+        && (isAdmin()
+            || !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['uid', 'role', 'akraId', 'email']));
+
+      allow delete: if false;
+    }
+
+    match /ads/{adId} {
+      // Buyers see live ads only. Agents also see their own, the admin sees all.
+      allow read: if signedIn()
+        && (resource.data.paymentStatus == 'Approved'
+            || resource.data.sellerId == request.auth.uid
+            || isAdmin());
+
+      // Only agents post ads, and every ad starts as Pending.
+      allow create: if signedIn()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.paymentStatus == 'Pending'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Seller';
+
+      // Only the admin can approve or reject, and nothing else can change.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['paymentStatus', 'reviewedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if signedIn()
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.participants.size() == 2;
+
+      // Nobody can be added to or removed from a chat.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants.hasAll(resource.data.participants)
+        && request.resource.data.participants.size() == 2;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function isParticipant() {
+          return signedIn()
+            && request.auth.uid in
+               get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        }
+
+        allow read: if isParticipant();
+        allow create: if isParticipant()
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

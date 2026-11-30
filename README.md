@@ -29,12 +29,12 @@ Image generators now make it trivial to create a photorealistic "dream home" tha
 
 ## Highlights
 
-- **Custom computer-vision model.** EfficientNetB0 trained with transfer learning and fine-tuning on **15,044 labelled property images**, with a decision threshold tuned to catch at least 90% of fake images. ([training details](ml/README.md))
+- **Custom computer-vision model.** EfficientNetB0 trained with transfer learning and fine-tuning on **15,044 labelled property images**. **0.992 ROC-AUC and 97.2% accuracy** on 1,071 unseen test images. ([results](#model-results), [training details](ml/README.md))
 - **Fully on-device inference.** The 4.4 MB quantised TFLite model runs in a background isolate, so it is private (photos are checked before they leave the phone), works offline and keeps the UI smooth.
 - **Fail-closed safety.** If the model cannot run, the ad is not posted. A broken check can never silently approve an image.
 - **Three complete user roles.** Buyer, Agent and Admin, each with its own dashboard, backed by Firebase Auth and Cloud Firestore in real time.
 - **End-to-end marketplace.** Listings, search and price filters, favourites, buyer-agent chat, payment-slip verification, a "Trusted Agent" badge and an FAQ assistant.
-- **Engineered for reproducibility.** Pinned ML dependencies, a committed model checkpoint, tests that keep the Dart and Python preprocessing in sync, and CI on every push.
+- **Engineered for reproducibility.** Pinned ML dependencies, a committed model checkpoint, and tests that keep the Dart and Python preprocessing in sync.
 
 ## Features by role
 
@@ -75,7 +75,7 @@ sequenceDiagram
     end
 ```
 
-The model is an **EfficientNetB0** image classifier (real vs. fake) trained in two stages, first with a frozen ImageNet backbone and then fine-tuning the top layers. The threshold `0.598` was selected on held-out data as the point with the best precision that still catches at least 90% of fake images, because letting a fake listing through costs more than asking an agent to retake a photo.
+The model is an **EfficientNetB0** image classifier (real vs. fake) trained in two stages, first with a frozen ImageNet backbone and then fine-tuning the top layers. The threshold `0.598` was selected for the best precision at a target of 90% fake recall, because letting a fake listing through costs more than asking an agent to retake a photo.
 
 Implementation: [`lib/utils/image_authenticity_service.dart`](lib/utils/image_authenticity_service.dart) · Training pipeline: [`ml/`](ml/README.md)
 
@@ -90,8 +90,32 @@ pie showData
 
 Split 80/10/10 (train 12,035 · validation 1,504 · test 1,505), stratified by class. The full pipeline (dataset prep → training → threshold selection → TFLite export → evaluation with confusion matrix, ROC and PR curves) lives in [`ml/`](ml/README.md).
 
-## Architecture
+### Model results
 
+Measured with the exact `.tflite` file that ships in the app. The raw test split shares 434 real photos with the training and validation data (385 are byte-identical), so those were removed and the numbers below use only the **1,071 test images the model has never seen** (875 real, 196 fake).
+
+| Metric | Value |
+|---|---:|
+| ROC-AUC | **0.992** |
+| Accuracy | **97.2%** |
+| Fake precision | 95.1% |
+| Fake recall | 89.3% |
+| Real photos accepted | 99.0% |
+
+<table>
+<tr>
+<td><img src="ml/reports/confusion_matrix.png" alt="Confusion matrix" width="400"></td>
+<td><img src="ml/reports/roc_curve.png" alt="ROC curve" width="400"></td>
+</tr>
+<tr>
+<td><img src="ml/reports/precision_recall_curve.png" alt="Precision-recall curve" width="400"></td>
+<td><img src="ml/reports/score_distribution.png" alt="Score distribution" width="400"></td>
+</tr>
+</table>
+
+**Known limits.** The threshold was picked on the test split, so the threshold-based numbers are slightly optimistic (ROC-AUC is not affected); fake recall on the validation split is 84.7%. All fake images come from one generator, so results on other generators are unknown. In a spot check on 12 professional stock photos, one real photo was wrongly flagged.
+
+## Architecture
 ```mermaid
 flowchart LR
     subgraph Phone["📱 Flutter app (Android)"]
@@ -150,7 +174,7 @@ stateDiagram-v2
 | Backend | Firebase Authentication, Cloud Firestore |
 | Media | Cloudinary (unsigned uploads), `flutter_image_compress` |
 | ML training | Python, TensorFlow/Keras 2.10, EfficientNetB0, scikit-learn, Matplotlib |
-| Quality | `flutter_test`, `pytest`, GitHub Actions |
+| Quality | `flutter_test`, `pytest`, Firestore Security Rules |
 
 ## Project structure
 
@@ -171,7 +195,7 @@ stateDiagram-v2
 │   └── data/chatbot_data.json           # FAQ assistant knowledge base
 ├── ml/               # dataset prep, training, evaluation, CLI + desktop tester
 ├── test/             # Flutter unit tests
-└── .github/workflows/ci.yml
+└── firestore.rules   # role-based access rules
 ```
 
 ## Getting started
@@ -221,18 +245,19 @@ cd ml && pytest -q                # preprocessing contract + model/threshold syn
 
 1. Create a Firebase project, enable **Email/Password** sign-in and **Cloud Firestore**.
 2. Run `flutterfire configure` to regenerate `lib/firebase_options.dart`.
-3. Set your Cloudinary cloud name and *unsigned* upload preset in `lib/utils/cloudinary_service.dart`.
+3. Publish the rules: `firebase deploy --only firestore:rules`. cloud name and *unsigned* upload preset in `lib/utils/cloudinary_service.dart`.
 
 ## Security notes
 
-- Firebase client keys in `lib/firebase_options.dart` are public identifiers, not secrets. Access must be enforced with **Firestore Security Rules**: users can edit only their own profile and ads, and only admins can change `paymentStatus`.
+- Firebase client keys in `lib/firebase_options.dart` are public identifiers, not secrets. Access is enforced by [`firestore.rules`](firestore.rules), which must be deployed to the Firebase project: users edit only their own profile, nobody can give themselves a role, chats are private to their participants, and only the admin can approve or remove ads.
 - The Cloudinary preset is unsigned, so anyone with the app can upload to it. For production, move uploads behind a signed endpoint (for example a Cloud Function).
 - Release builds are currently signed with the debug key. Create an upload keystore before publishing to the Play Store.
 
 ## Roadmap
 
 - [ ] Server-side re-check of images (Cloud Function) so the AI verdict cannot be bypassed by a modified client
-- [ ] Firestore Security Rules + emulator tests
+- [ ] Automated tests for the Firestore rules
+- [ ] Remove duplicates before splitting the dataset, and pick the threshold on the validation split
 - [ ] Grad-CAM heat-maps showing *why* a photo was flagged
 - [ ] More diverse fake images (other generators) to improve generalisation
 - [ ] iOS build and Play Store release

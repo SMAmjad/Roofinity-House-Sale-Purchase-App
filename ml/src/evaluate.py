@@ -13,6 +13,7 @@ over data/splits/test/{real,fake} and writes to reports/:
 
 Usage (from the ml/ folder):
     python src/evaluate.py
+    python src/evaluate.py --exclude-seen-in data/splits/train data/splits/val
     python src/evaluate.py --test-dir data/splits/test --model ../assets/false_property_detector.tflite
 """
 from __future__ import annotations
@@ -24,10 +25,24 @@ from pathlib import Path
 
 import numpy as np
 
-from preprocess import list_images
+from preprocess import list_images, load_image
 from tflite_model import DEFAULT_MODEL, ML_ROOT, FakeImageDetector
 
 REPORTS_DIR = ML_ROOT / "reports"
+
+
+def image_hash(path: Path) -> np.ndarray:
+    """256-bit difference hash, packed into 32 bytes."""
+    grey = np.asarray(load_image(path).convert("L").resize((17, 16)), dtype=np.int16)
+    return np.packbits(grey[:, 1:] > grey[:, :-1])
+
+
+def unseen_mask(paths: list, seen_dirs: list, max_distance: int = 10) -> np.ndarray:
+    """False for images that (nearly) duplicate an image in `seen_dirs`."""
+    seen = np.array([image_hash(p) for d in seen_dirs for p in list_images(d)])
+    bit_count = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint16)
+    return np.array([bit_count[seen ^ image_hash(p)].sum(axis=1).min() > max_distance
+                     for p in paths])
 
 
 def collect(detector: FakeImageDetector, test_dir: Path):
@@ -162,10 +177,19 @@ def main() -> None:
     parser.add_argument("--test-dir", type=Path, default=ML_ROOT / "data" / "splits" / "test")
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--threshold", type=float, default=None)
+    parser.add_argument("--exclude-seen-in", type=Path, nargs="+", default=[], metavar="DIR",
+                        help="skip test images that duplicate an image in these folders")
     args = parser.parse_args()
 
     detector = FakeImageDetector(args.model, args.threshold)
     paths, y_true, scores = collect(detector, args.test_dir)
+    if args.exclude_seen_in:
+        print("[eval] looking for duplicates of training images...")
+        keep = unseen_mask(paths, args.exclude_seen_in)
+        print(f"[eval] dropped {int((~keep).sum())} duplicate test images")
+        paths = [p for p, k in zip(paths, keep) if k]
+        y_true, scores = y_true[keep], scores[keep]
+
     metrics = compute_metrics(y_true, scores, detector.threshold)
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
