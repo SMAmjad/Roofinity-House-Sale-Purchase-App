@@ -44,7 +44,7 @@ I=lambda i:f'https://images.unsplash.com/photo-{i}?w=1000&q=80&fm=jpg'
 g={'1512917774080-9991f1c4c750':.0100,'1600596542815-ffad4c1539a9':.0297,'1564013799919-ab600027ffc6':.0827,'1600585154340-be6161a56a0c':.1195,'1522708323590-d24dbb6b0267':.1984,'1560448204-e02f11c3d0e2':.2054,'1493809842364-78817add7ffb':.2808,'1600607687939-ce8a6c25118c':.3016,'1580587771525-78b9dba3b914':.4263}
 def ad(i,t,p,d,ids,st_):
     sc=[g[x] for x in ids]
-    put('ads/'+i,dict(sellerId=s,sellerName='Demo Agent',title=t,price=p,description=d,imageUrls=[I(x) for x in ids],paymentSlipUrl=I(ids[-1]),paymentStatus=st_,aiVerified=True,aiCheck=dict(verdict='authentic',maxFakeScore=max(sc),fakeScores=sc,threshold=0.5980272889137268,modelVersion='efficientnet_b0-v1',checkedAt=now),createdAt=now))
+    put('ads/'+i,dict(sellerId=s,sellerName='Demo Agent',title=t,price=p,description=d,imageUrls=[I(x) for x in ids],paymentSlipUrl='http://10.0.2.2:8000/slip.png',paymentStatus=st_,aiVerified=True,aiCheck=dict(verdict='authentic',maxFakeScore=max(sc),fakeScores=sc,threshold=0.5980272889137268,modelVersion='efficientnet_b0-v1',checkedAt=now),createdAt=now))
 k=list(g)
 ad('ad1','Modern Villa with Pool, DHA Phase 8','85000000','Five-bedroom villa with a private pool, large lawn and covered parking for three cars. Close to the main boulevard and parks.',[k[0],k[1],k[6]],'Approved')
 ad('ad2','Family House, Bahria Town','42000000','Four-bedroom family house with a wide driveway, two lounges and a landscaped front garden in a gated community.',[k[2],k[3],k[7]],'Approved')

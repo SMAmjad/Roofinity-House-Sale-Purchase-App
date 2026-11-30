@@ -59,7 +59,7 @@ class AuthenticityResult {
 }
 
 /// Runs the on-device TFLite model trained in
-/// `E:\AIML\Fake Property Image Detection (tflite)` (EfficientNetB0, 2 classes:
+/// `ml/` (EfficientNetB0, 2 classes:
 /// index 0 = real, index 1 = fake).
 ///
 /// The model was trained on raw 0–255 pixel values: Keras' EfficientNetB0 does
@@ -71,8 +71,8 @@ class ImageAuthenticityService {
   static const String modelAsset = 'assets/false_property_detector.tflite';
   static const String modelVersion = 'efficientnet_b0-v1';
 
-  /// Chosen during training for >= 90% recall on the fake class
-  /// (exports/threshold.json).
+  /// Chosen during training with a target of 90% recall on the fake class
+  /// (ml/exports/threshold.json).
   static const double fakeThreshold = 0.5980272889137268;
 
   Interpreter? _interpreter;

@@ -1,6 +1,6 @@
 // End-to-end run of the app against the local Firebase emulators.
 // Walks through every role and takes the screenshots used in the README.
-// Run by .github/workflows/screenshots.yml.
+// Run by .github/workflows/e2e.yml.
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';

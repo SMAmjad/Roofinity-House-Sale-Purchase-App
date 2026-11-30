@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["lib/**", "assets/**", "integration_test/**", "test_driver/**", "firestore.rules", "pubspec.yaml", ".github/workflows/screenshots.yml"]
+    paths: ["lib/**", "assets/**", "integration_test/**", "test_driver/**", "firestore.rules", "pubspec.yaml", ".github/workflows/e2e.yml"]
 
 jobs:
   e2e:
@@ -47,7 +47,9 @@ jobs:
 
       - name: Serve test photos
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick fonts-dejavu-core > /dev/null
           mkdir photos
+          convert -size 900x420 xc:white -font DejaVu-Sans -fill '#222222' -pointsize 40 -annotate +50+80 'SAMPLE PAYMENT SLIP' -pointsize 28 -annotate +50+160 'To: Roofinity' -annotate +50+220 'Amount: PKR 500' -annotate +50+280 'Reference: DEMO-0001' -fill '#1E8E3E' -annotate +50+350 'Demo data, not a real payment' photos/slip.png
           cp integration_test/fixtures/ai_generated_house.jpg photos/
           curl -fsSL -o photos/real1.jpg "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=1000&q=80&fm=jpg"
           curl -fsSL -o photos/real2.jpg "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1000&q=80&fm=jpg"
@@ -77,11 +79,21 @@ jobs:
           disable-animations: true
           script: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk
 
+      - name: Prepare README images
+        run: |
+          cd docs/screenshots
+          mogrify -gravity north -chop 0x128 -resize 540x -strip *.png
+          for s in buyer_home property_details ai_block admin_review; do
+            convert $s.png -resize x760 -bordercolor '#0B2E45' -border 8 /tmp/$s.png
+          done
+          convert /tmp/buyer_home.png /tmp/property_details.png /tmp/ai_block.png /tmp/admin_review.png -bordercolor '#005D8C' -border 24x0 -background '#005D8C' +append -gravity center -extent 1900x900 ../banner.png
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: |
             docs/screenshots
+            docs/banner.png
             firebase.log
             pubspec.lock
